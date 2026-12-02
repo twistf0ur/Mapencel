@@ -2,9 +2,15 @@ import {
   BrushSettings,
   FrameData,
   Layer,
+  PuppetRig,
   ShapeSettings,
   VisemeType,
 } from '../types/animation';
+import {
+  applyBoneTransformToContext,
+  buildLayerBoneTransformMap,
+  resolveCelUrlForFrameLayer,
+} from './rigging';
 
 export interface Point {
   x: number;
@@ -48,9 +54,20 @@ export function loadImage(dataUrl: string): Promise<HTMLImageElement> {
   });
 }
 
-export async function preloadFrameImages(frame: FrameData): Promise<void> {
-  const urls = Object.values(frame.cels).filter(Boolean);
-  await Promise.all(urls.map((url) => loadImage(url).catch(() => undefined)));
+export async function preloadFrameImages(
+  frame: FrameData,
+  frames?: FrameData[],
+  frameIndex?: number,
+  riggedLayerIds?: Set<string>
+): Promise<void> {
+  const urlSet = new Set<string>(Object.values(frame.cels).filter(Boolean));
+  if (frames && typeof frameIndex === 'number' && riggedLayerIds && riggedLayerIds.size > 0) {
+    for (const layerId of riggedLayerIds) {
+      const resolved = resolveCelUrlForFrameLayer(frames, frameIndex, layerId, true);
+      if (resolved) urlSet.add(resolved);
+    }
+  }
+  await Promise.all(Array.from(urlSet).map((url) => loadImage(url).catch(() => undefined)));
 }
 
 export function hexToRgba(hex: string, alpha = 1): { r: number; g: number; b: number; a: number } {
@@ -307,8 +324,7 @@ export function floodFillCanvas(
 }
 
 /**
- * Composites a frame's visible layers onto a target canvas.
- * Ensures all layer images are loaded first when async mode is used.
+ * Composites a frame's visible layers onto a target canvas, including any puppet rig transforms.
  */
 export async function renderFrameComposite(
   frame: FrameData,
@@ -317,9 +333,18 @@ export async function renderFrameComposite(
   height: number,
   backgroundColor: string,
   targetCanvas: HTMLCanvasElement,
-  includeBackground = true
+  includeBackground = true,
+  rigs?: PuppetRig[],
+  frames?: FrameData[],
+  frameIndex = 0
 ): Promise<void> {
-  await preloadFrameImages(frame);
+  const frameList = frames && frames.length > 0 ? frames : [frame];
+  const { layerTransformMap, riggedLayerIds } = buildLayerBoneTransformMap(
+    rigs,
+    frameList,
+    frameIndex
+  );
+  await preloadFrameImages(frame, frameList, frameIndex, riggedLayerIds);
   if (targetCanvas.width !== width) targetCanvas.width = width;
   if (targetCanvas.height !== height) targetCanvas.height = height;
 
@@ -334,13 +359,18 @@ export async function renderFrameComposite(
 
   for (const layer of layers) {
     if (!layer.visible) continue;
-    const celUrl = frame.cels[layer.id];
+    const isRigged = riggedLayerIds.has(layer.id);
+    const celUrl = resolveCelUrlForFrameLayer(frameList, frameIndex, layer.id, isRigged);
     if (!celUrl) continue;
     const img = getCachedImage(celUrl);
     if (!img) continue;
     ctx.save();
     ctx.globalAlpha = layer.opacity;
     ctx.globalCompositeOperation = layer.blendMode;
+    const boneXf = layerTransformMap.get(layer.id);
+    if (boneXf) {
+      applyBoneTransformToContext(ctx, boneXf);
+    }
     ctx.drawImage(img, 0, 0, width, height);
     ctx.restore();
   }
@@ -352,14 +382,28 @@ export async function generateThumbnailDataUrl(
   width: number,
   height: number,
   backgroundColor: string,
-  maxThumbWidth = 160
+  maxThumbWidth = 160,
+  rigs?: PuppetRig[],
+  frames?: FrameData[],
+  frameIndex = 0
 ): Promise<string> {
   const ratio = height / width;
   const tw = maxThumbWidth;
   const th = Math.max(40, Math.round(tw * ratio));
 
   const fullCanvas = document.createElement('canvas');
-  await renderFrameComposite(frame, layers, width, height, backgroundColor, fullCanvas, true);
+  await renderFrameComposite(
+    frame,
+    layers,
+    width,
+    height,
+    backgroundColor,
+    fullCanvas,
+    true,
+    rigs,
+    frames,
+    frameIndex
+  );
 
   const thumbCanvas = document.createElement('canvas');
   thumbCanvas.width = tw;

@@ -12,12 +12,14 @@ import {
   Repeat,
   Trash2,
 } from 'lucide-react';
-import { AudioTrackData, FrameData, Layer } from '../types/animation';
+import { AudioTrackData, FrameData, Layer, PuppetRig } from '../types/animation';
 import { generateThumbnailDataUrl } from '../utils/drawing';
+import { frameHasRigKeyframe } from '../utils/rigging';
 
 interface TimelineProps {
   frames: FrameData[];
   layers: Layer[];
+  rigs?: PuppetRig[];
   width: number;
   height: number;
   backgroundColor: string;
@@ -44,6 +46,7 @@ interface TimelineProps {
 export const Timeline: React.FC<TimelineProps> = ({
   frames,
   layers,
+  rigs,
   width,
   height,
   backgroundColor,
@@ -75,7 +78,17 @@ export const Timeline: React.FC<TimelineProps> = ({
     const layerSig = layers
       .map((l) => `${l.id}:${l.visible}:${l.opacity}:${l.blendMode}`)
       .join('|');
-    const stageSig = `${width}x${height}:${backgroundColor}:${layerSig}`;
+    const rigSig = rigs
+      ? JSON.stringify(
+          rigs.map((r) => ({
+            id: r.id,
+            easing: r.easing,
+            bones: r.bones.map((b) => [b.id, b.parentId, b.pivotX, b.pivotY, b.layerId]),
+            keyframes: r.keyframes,
+          }))
+        )
+      : '';
+    const stageSig = `${width}x${height}:${backgroundColor}:${layerSig}:${rigSig}`;
 
     const buildThumbs = async () => {
       const updates: Record<string, string> = {};
@@ -94,7 +107,10 @@ export const Timeline: React.FC<TimelineProps> = ({
           width,
           height,
           backgroundColor,
-          140
+          140,
+          rigs,
+          frames,
+          i
         ).catch(() => '');
         if (cancelled) return;
         thumbSigRef.current[frame.id] = celSig;
@@ -112,7 +128,7 @@ export const Timeline: React.FC<TimelineProps> = ({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [frames, layers, width, height, backgroundColor]);
+  }, [frames, layers, rigs, width, height, backgroundColor]);
 
   useEffect(() => {
     if (activeCardRef.current) {
@@ -135,26 +151,26 @@ export const Timeline: React.FC<TimelineProps> = ({
       aria-label="Animation Timeline"
       className={
         isGrid
-          ? 'flex-1 min-h-0 bg-[#15181F] flex flex-col select-none'
+          ? 'flex-1 min-h-0 bg-[var(--cd-surface)] flex flex-col select-none'
           : `${
               isCompact ? 'h-30' : 'h-48'
-            } bg-[#15181F] border-t border-[#262B36] flex flex-col shrink-0 select-none z-20`
+            } bg-[var(--cd-surface)] border-t border-[var(--cd-border)] flex flex-col shrink-0 select-none z-20`
       }
     >
       {/* Timeline Header: Playback Controls + Frame Manager Actions */}
       <div
         className={`${
-          isGrid ? 'px-3 py-2 flex-wrap gap-2' : 'h-10 px-3 gap-3'
-        } border-b border-[#232834] flex items-center justify-between`}
+          isGrid ? 'px-3 py-2 flex-wrap gap-2' : 'min-h-10 px-3 py-1.5 flex-wrap gap-x-3 gap-y-1.5'
+        } border-b border-[var(--cd-border)] flex items-center justify-between`}
       >
         {/* Compact Timeline Playback Controls & Timecode */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center bg-[#1D212A] border border-[#2A303D] rounded-lg p-0.5">
+          <div className="flex items-center bg-[var(--cd-surface-alt)] border border-[var(--cd-border)] rounded-lg p-0.5">
             <button
               type="button"
               onClick={() => onStepFrame(-1)}
               title="Previous Frame (,)"
-              className="p-1 rounded-md text-[#C7CDD8] hover:bg-[#282D3A] transition-colors"
+              className="p-1 rounded-md text-[var(--cd-text-muted)] hover:text-[var(--cd-text)] hover:bg-[var(--cd-surface-hover)] transition-colors"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
@@ -164,8 +180,8 @@ export const Timeline: React.FC<TimelineProps> = ({
               title={isPlaying ? 'Pause Playback (P)' : 'Play Animation (P)'}
               className={`px-2.5 py-1 rounded-md flex items-center gap-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                 isPlaying
-                  ? 'bg-[#FF5A36] text-white'
-                  : 'bg-[#282D3A] hover:bg-[#343B4C] text-[#F4F5F7]'
+                  ? 'bg-[var(--cd-accent)] text-[var(--cd-accent-text)]'
+                  : 'bg-[var(--cd-surface-hover)] hover:bg-[var(--cd-border-strong)] text-[var(--cd-text)]'
               }`}
             >
               {isPlaying ? (
@@ -179,7 +195,7 @@ export const Timeline: React.FC<TimelineProps> = ({
               type="button"
               onClick={() => onStepFrame(1)}
               title="Next Frame (.)"
-              className="p-1 rounded-md text-[#C7CDD8] hover:bg-[#282D3A] transition-colors"
+              className="p-1 rounded-md text-[var(--cd-text-muted)] hover:text-[var(--cd-text)] hover:bg-[var(--cd-surface-hover)] transition-colors"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -188,20 +204,25 @@ export const Timeline: React.FC<TimelineProps> = ({
               onClick={onToggleLoop}
               title={loop ? 'Loop Enabled' : 'Loop Disabled'}
               className={`p-1 rounded-md transition-colors ${
-                loop ? 'text-[#FF5A36] bg-[#FF5A36]/15' : 'text-[#7A8396] hover:text-[#C7CDD8]'
+                loop
+                  ? 'text-[var(--cd-accent)] bg-[var(--cd-accent)]/15'
+                  : 'text-[var(--cd-text-faint)] hover:text-[var(--cd-text)]'
               }`}
             >
               <Repeat className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className="text-[11px] font-mono text-[#9CA3AF] tabular-nums whitespace-nowrap">
-            <span className="text-[#F4F5F7] font-semibold">
-              F{String(currentFrameIndex + 1).padStart(2, '0')}
+          <div className="text-[11px] font-mono text-[var(--cd-text-muted)] tabular-nums whitespace-nowrap">
+            <span className="text-[var(--cd-text)] font-semibold">
+              Page {String(currentFrameIndex + 1).padStart(2, '0')}
             </span>
-            <span className="text-[#6B7280]"> / {String(frames.length).padStart(2, '0')}</span>
+            <span className="text-[var(--cd-text-faint)]">
+              {' '}
+              / {String(frames.length).padStart(2, '0')}
+            </span>
             {!isGrid && (
-              <span className="hidden md:inline text-[#6B7280]">
+              <span className="hidden md:inline text-[var(--cd-text-faint)]">
                 {' '}
                 · {totalSeconds.toFixed(2)}s @ {fps}fps
               </span>
@@ -210,12 +231,12 @@ export const Timeline: React.FC<TimelineProps> = ({
         </div>
 
         {/* Frame Manager Actions */}
-        <div className="flex items-center gap-1 overflow-x-auto">
+        <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
             onClick={onAddFrame}
             title="Add Blank Frame After Current"
-            className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#FF5A36] hover:bg-[#FF6E4E] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--cd-accent)] hover:bg-[var(--cd-accent-hover)] text-[var(--cd-accent-text)] text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{isGrid ? 'Add' : 'Add Frame'}</span>
@@ -225,7 +246,7 @@ export const Timeline: React.FC<TimelineProps> = ({
             type="button"
             onClick={() => onDuplicateFrame(currentFrameIndex)}
             title="Duplicate Current Frame"
-            className="flex items-center gap-1 px-2 py-1 rounded-md bg-[#20242E] hover:bg-[#2A303E] text-xs font-medium text-[#D1D5DB] transition-colors whitespace-nowrap shrink-0"
+            className="flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--cd-surface-alt)] hover:bg-[var(--cd-surface-hover)] text-xs font-medium text-[var(--cd-text)] transition-colors whitespace-nowrap shrink-0"
           >
             <Copy className="w-3.5 h-3.5" />
             {!isGrid && <span>Duplicate</span>}
@@ -237,7 +258,7 @@ export const Timeline: React.FC<TimelineProps> = ({
                 type="button"
                 onClick={() => onCopyFrame(currentFrameIndex)}
                 title="Copy Frame"
-                className="hidden sm:inline-flex px-2 py-1 rounded-md bg-[#20242E] hover:bg-[#2A303E] text-xs text-[#D1D5DB] transition-colors shrink-0"
+                className="hidden sm:inline-flex px-2 py-1 rounded-md bg-[var(--cd-surface-alt)] hover:bg-[var(--cd-surface-hover)] text-xs text-[var(--cd-text)] transition-colors shrink-0"
               >
                 Copy
               </button>
@@ -247,13 +268,13 @@ export const Timeline: React.FC<TimelineProps> = ({
                 onClick={() => onPasteFrame(currentFrameIndex)}
                 disabled={!hasCopiedFrame}
                 title="Paste Copied Frame"
-                className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-md bg-[#20242E] hover:bg-[#2A303E] text-xs text-[#D1D5DB] disabled:opacity-30 disabled:pointer-events-none transition-colors shrink-0"
+                className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--cd-surface-alt)] hover:bg-[var(--cd-surface-hover)] text-xs text-[var(--cd-text)] disabled:opacity-30 disabled:pointer-events-none transition-colors shrink-0"
               >
                 <Clipboard className="w-3 h-3" />
                 <span className="hidden md:inline">Paste</span>
               </button>
 
-              <div className="hidden sm:block h-4 w-px bg-[#2A303E] mx-0.5 shrink-0" />
+              <div className="hidden sm:block h-4 w-px bg-[var(--cd-border)] mx-0.5 shrink-0" />
             </>
           )}
 
@@ -262,7 +283,7 @@ export const Timeline: React.FC<TimelineProps> = ({
             onClick={() => onMoveFrame(currentFrameIndex, -1)}
             disabled={currentFrameIndex === 0}
             title="Move Frame Left"
-            className="p-1.5 rounded-md bg-[#20242E] hover:bg-[#2A303E] text-[#D1D5DB] disabled:opacity-30 disabled:pointer-events-none shrink-0"
+            className="p-1.5 rounded-md bg-[var(--cd-surface-alt)] hover:bg-[var(--cd-surface-hover)] text-[var(--cd-text)] disabled:opacity-30 disabled:pointer-events-none shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
           </button>
@@ -271,18 +292,18 @@ export const Timeline: React.FC<TimelineProps> = ({
             onClick={() => onMoveFrame(currentFrameIndex, 1)}
             disabled={currentFrameIndex >= frames.length - 1}
             title="Move Frame Right"
-            className="p-1.5 rounded-md bg-[#20242E] hover:bg-[#2A303E] text-[#D1D5DB] disabled:opacity-30 disabled:pointer-events-none shrink-0"
+            className="p-1.5 rounded-md bg-[var(--cd-surface-alt)] hover:bg-[var(--cd-surface-hover)] text-[var(--cd-text)] disabled:opacity-30 disabled:pointer-events-none shrink-0"
           >
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
 
           {!isGrid && !isCompact && (
-            <div className="hidden md:flex items-center gap-1 ml-1 pl-2 border-l border-[#2A303E] shrink-0">
-              <span className="text-[11px] text-[#9CA3AF]">Hold</span>
+            <div className="hidden md:flex items-center gap-1 ml-1 pl-2 border-l border-[var(--cd-border)] shrink-0">
+              <span className="text-[11px] text-[var(--cd-text-muted)]">Hold</span>
               <select
                 value={currentFrame?.hold || 1}
                 onChange={(e) => onSetFrameHold(currentFrameIndex, Number(e.target.value))}
-                className="bg-[#111318] border border-[#2C3240] rounded px-1.5 py-0.5 text-[11px] font-mono tabular-nums text-[#F4F5F7]"
+                className="bg-[var(--cd-bg)] border border-[var(--cd-border)] rounded px-1.5 py-0.5 text-[11px] font-mono tabular-nums text-[var(--cd-text)]"
                 title="Frame hold exposure"
               >
                 {[1, 2, 3, 4, 6, 8].map((h) => (
@@ -299,7 +320,7 @@ export const Timeline: React.FC<TimelineProps> = ({
             onClick={() => onDeleteFrame(currentFrameIndex)}
             disabled={frames.length <= 1}
             title="Delete Selected Frame"
-            className="flex items-center gap-1 px-2 py-1 ml-0.5 rounded-md bg-[#20242E] hover:bg-[#F43F5E]/20 text-[#9CA3AF] hover:text-[#F43F5E] disabled:opacity-30 disabled:pointer-events-none transition-colors shrink-0"
+            className="flex items-center gap-1 px-2 py-1 ml-0.5 rounded-md bg-[var(--cd-surface-alt)] hover:bg-[#F43F5E]/20 text-[var(--cd-text-muted)] hover:text-[#F43F5E] disabled:opacity-30 disabled:pointer-events-none transition-colors shrink-0"
           >
             <Trash2 className="w-3.5 h-3.5" />
             {!isGrid && <span className="hidden lg:inline text-xs font-medium">Delete</span>}
@@ -309,8 +330,8 @@ export const Timeline: React.FC<TimelineProps> = ({
 
       {/* Audio Waveform Track Strip (if audio loaded and not compact) */}
       {audio && !isCompact && (
-        <div className="h-7 px-3 bg-[#12151C] border-b border-[#232834] flex items-center gap-2 overflow-hidden">
-          <span className="text-[10px] font-mono text-[#38BDF8] shrink-0 w-24 truncate">
+        <div className="h-7 px-3 bg-[var(--cd-bg)] border-b border-[var(--cd-border)] flex items-center gap-2 overflow-hidden">
+          <span className="text-[10px] font-mono text-[var(--cd-secondary)] shrink-0 w-24 truncate">
             {audio.name}
           </span>
           <div className="flex-1 h-4 flex items-center gap-[2px] relative">
@@ -325,10 +346,10 @@ export const Timeline: React.FC<TimelineProps> = ({
                   style={{
                     height: `${Math.max(15, Math.round(peak * 100))}%`,
                     backgroundColor: audio.muted
-                      ? '#3A4152'
+                      ? 'var(--cd-border-strong)'
                       : isPassed
-                      ? '#FF5A36'
-                      : '#38BDF8',
+                      ? 'var(--cd-accent)'
+                      : 'var(--cd-secondary)',
                     opacity: audio.muted ? 0.45 : isPassed ? 0.95 : 0.55,
                   }}
                 />
@@ -350,6 +371,7 @@ export const Timeline: React.FC<TimelineProps> = ({
           const isActive = idx === currentFrameIndex;
           const thumbUrl = thumbnails[frame.id];
           const hold = frame.hold || 1;
+          const hasRigKey = frameHasRigKeyframe(rigs, frame.id);
 
           return (
             <button
@@ -358,37 +380,43 @@ export const Timeline: React.FC<TimelineProps> = ({
               type="button"
               onClick={() => onSelectFrame(idx)}
               aria-current={isActive ? 'step' : undefined}
-              className={`group relative rounded-lg p-1.5 transition-colors flex flex-col items-start border ${
+              className={`group relative rounded-md p-1.5 transition-colors flex flex-col items-start border ${
                 isGrid ? 'w-full' : 'shrink-0'
               } ${
                 isActive
-                  ? 'bg-[#262B38] border-[#FF5A36] ring-1 ring-[#FF5A36]/50'
-                  : 'bg-[#1A1E27] border-[#262B36] hover:border-[#3D4557]'
+                  ? 'bg-[var(--cd-surface-hover)] border-[var(--cd-accent)] ring-1 ring-[var(--cd-accent)]/50 shadow-md'
+                  : 'bg-[var(--cd-surface-alt)] border-[var(--cd-border-strong)] hover:border-[var(--cd-accent)]/60'
               }`}
               style={!isGrid ? { width: (isCompact ? 78 : 102) + (hold - 1) * 14 } : undefined}
             >
               {isActive && (
-                <span className="absolute -top-0.5 left-2 right-2 h-0.5 rounded-full bg-[#FF5A36]" />
+                <span className="absolute -top-0.5 right-2.5 w-2.5 h-3.5 bg-[var(--cd-accent)] book-ribbon" />
               )}
 
               <div className="w-full flex items-center justify-between px-0.5 mb-1">
                 <span
                   className={`font-mono text-[10px] font-semibold tabular-nums ${
-                    isActive ? 'text-[#FF5A36]' : 'text-[#8B93A5]'
+                    isActive ? 'text-[var(--cd-accent)]' : 'text-[var(--cd-text-muted)]'
                   }`}
                 >
-                  {String(idx + 1).padStart(2, '0')}
+                  p. {String(idx + 1).padStart(2, '0')}
                 </span>
                 <div className="flex items-center gap-1">
+                  {hasRigKey && (
+                    <span
+                      title="Puppet Rig Keyframe"
+                      className="text-[10px] leading-none text-[#F59E0B]"
+                    >
+                      ◆
+                    </span>
+                  )}
                   {frame.viseme && (
-                    <span className="font-mono text-[9px] text-[#38BDF8]">
+                    <span className="font-mono text-[9px] text-[var(--cd-secondary)]">
                       {frame.viseme}
                     </span>
                   )}
                   {hold > 1 && (
-                    <span className="font-mono text-[9px] text-[#F59E0B]">
-                      {hold}x
-                    </span>
+                    <span className="font-mono text-[9px] text-[#F59E0B]">{hold}x</span>
                   )}
                 </div>
               </div>
@@ -396,7 +424,7 @@ export const Timeline: React.FC<TimelineProps> = ({
               <div
                 className={`w-full ${
                   isCompact ? 'h-10' : isGrid ? 'h-20' : 'h-15'
-                } rounded overflow-hidden bg-[#111318] border border-[#262B36] flex items-center justify-center`}
+                } rounded overflow-hidden bg-[var(--cd-bg)] border border-[var(--cd-border)] flex items-center justify-center`}
               >
                 {thumbUrl ? (
                   <img
@@ -406,7 +434,7 @@ export const Timeline: React.FC<TimelineProps> = ({
                     draggable={false}
                   />
                 ) : (
-                  <div className="w-full h-full bg-[#1C2029]" />
+                  <div className="w-full h-full bg-[var(--cd-surface-alt)]" />
                 )}
               </div>
             </button>
@@ -417,8 +445,12 @@ export const Timeline: React.FC<TimelineProps> = ({
           type="button"
           onClick={onAddFrame}
           title="Add New Blank Frame"
-          className={`rounded-lg border border-dashed border-[#343B4C] hover:border-[#FF5A36] hover:bg-[#1E232E] text-[#7A8396] hover:text-[#FF5A36] flex flex-col items-center justify-center gap-1 transition-colors ${
-            isGrid ? 'w-full h-[106px]' : isCompact ? 'shrink-0 w-14 h-[66px]' : 'shrink-0 w-18 h-[88px]'
+          className={`rounded-lg border border-dashed border-[var(--cd-border-strong)] hover:border-[var(--cd-accent)] hover:bg-[var(--cd-surface-alt)] text-[var(--cd-text-faint)] hover:text-[var(--cd-accent)] flex flex-col items-center justify-center gap-1 transition-colors ${
+            isGrid
+              ? 'w-full h-[106px]'
+              : isCompact
+              ? 'shrink-0 w-14 h-[66px]'
+              : 'shrink-0 w-18 h-[88px]'
           }`}
         >
           <Plus className="w-4 h-4" />

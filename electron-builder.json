@@ -1,8 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
-  "appId": "com.celdraft.studio",
-  "productName": "CelDraft",
-  "copyright": "CelDraft 2D Animation Studio",
+  "appId": "com.animata.studio",
+  "productName": "Animata",
+  "copyright": "Animata 2D Animation Studio",
   "directories": {
     "output": "release"
   },
@@ -24,7 +24,7 @@
       }
     ],
     "icon": "public/icon.ico",
-    "artifactName": "CelDraft-${version}-${arch}.${ext}"
+    "artifactName": "Animata-${version}-${arch}.${ext}"
   },
   "nsis": {
     "oneClick": false,
@@ -32,9 +32,9 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "CelDraft"
+    "shortcutName": "Animata"
   },
   "portable": {
-    "artifactName": "CelDraft-Portable-${version}.exe"
+    "artifactName": "Animata-Portable-${version}.exe"
   }
 }

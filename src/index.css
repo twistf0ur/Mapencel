@@ -1,8 +1,34 @@
 @import "tailwindcss";
 
-@theme {
+:root {
+  --cd-bg: #e6dfd1;
+  --cd-cover: #3d2e24;
+  --cd-spine: #2a1f18;
+  --cd-surface: #fbf7ee;
+  --cd-surface-alt: #efe8d8;
+  --cd-surface-hover: #e4dbc7;
+  --cd-border: #d6ccb8;
+  --cd-border-strong: #bcae95;
+  --cd-text: #1e1a16;
+  --cd-text-muted: #5b5146;
+  --cd-text-faint: #7d7265;
+  --cd-accent: #b83d24;
+  --cd-accent-hover: #cc4a2f;
+  --cd-accent-text: #ffffff;
+  --cd-secondary: #265d82;
+  --cd-dot: #c5b9a3;
+  --cd-checker-a: #efe8da;
+  --cd-checker-b: #e1d9c7;
+
+  --font-display: "Fraunces", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@theme {
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
 }
 
 @layer base {
@@ -14,8 +40,8 @@
     margin: 0;
     padding: 0;
     font-family: var(--font-sans);
-    background-color: #111318;
-    color: #f4f5f7;
+    background-color: var(--cd-bg);
+    color: var(--cd-text);
     overscroll-behavior: none;
   }
 
@@ -27,25 +53,90 @@
   button:focus-visible,
   input:focus-visible,
   select:focus-visible {
-    outline: 2px solid #ff5a36;
+    outline: 2px solid var(--cd-accent);
     outline-offset: 2px;
   }
 }
 
+.font-display {
+  font-family: var(--font-display);
+}
+
 /* Studio transparency checkerboard */
 .checkerboard-bg {
-  background-color: #1c1f26;
+  background-color: var(--cd-checker-a);
   background-image:
-    linear-gradient(45deg, #252932 25%, transparent 25%),
-    linear-gradient(-45deg, #252932 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #252932 75%),
-    linear-gradient(-45deg, transparent 75%, #252932 75%);
+    linear-gradient(45deg, var(--cd-checker-b) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--cd-checker-b) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--cd-checker-b) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--cd-checker-b) 75%);
   background-size: 16px 16px;
   background-position:
     0 0,
     0 8px,
     8px -8px,
     -8px 0;
+}
+
+/* Workbench atmospheric background textures (sketchbook dot grid / two-tier drafting sheet) */
+.workbench-dots {
+  background-image:
+    radial-gradient(color-mix(in srgb, var(--cd-dot) 78%, transparent) 1.5px, transparent 1.5px),
+    radial-gradient(color-mix(in srgb, var(--cd-dot) 42%, transparent) 1px, transparent 1px);
+  background-size: 96px 96px, 24px 24px;
+  background-position: 0 0, 0 0;
+}
+
+.workbench-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--cd-dot) 62%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--cd-dot) 62%, transparent) 1px, transparent 1px),
+    linear-gradient(to right, color-mix(in srgb, var(--cd-dot) 28%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--cd-dot) 28%, transparent) 1px, transparent 1px);
+  background-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px;
+  background-position: 0 0, 0 0, 0 0, 0 0;
+}
+
+/* Hardcover book binding, stacked page edges & center spine shadow */
+.book-cover-frame {
+  background-color: var(--cd-cover);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.28),
+    0 20px 44px -14px rgba(0, 0, 0, 0.36);
+}
+
+.book-folio-pages {
+  box-shadow:
+    0 1px 0 var(--cd-surface-alt),
+    0 3px 0 var(--cd-border),
+    0 5px 0 var(--cd-surface-alt),
+    0 7px 0 var(--cd-border-strong),
+    0 12px 24px -8px rgba(0, 0, 0, 0.22);
+}
+
+.book-page-stack {
+  box-shadow:
+    3px 3px 0 var(--cd-surface-alt),
+    4px 4px 0 var(--cd-border-strong),
+    6px 6px 0 var(--cd-surface),
+    7px 7px 0 var(--cd-border-strong),
+    0 14px 32px -8px rgba(0, 0, 0, 0.28);
+}
+
+.book-spine-gutter {
+  background: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.08) 38%,
+    rgba(0, 0, 0, 0.22) 50%,
+    rgba(0, 0, 0, 0.08) 62%,
+    transparent 100%
+  );
+}
+
+.book-ribbon {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
 }
 
 /* Custom sleek studio scrollbars */
@@ -55,23 +146,23 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #14171e;
+  background: var(--cd-bg);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2f3542;
+  background: var(--cd-border-strong);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #434b5c;
+  background: var(--cd-text-faint);
 }
 
 /* Range slider studio styling */
 input[type="range"].studio-slider {
   -webkit-appearance: none;
   appearance: none;
-  background: #2a2f3b;
+  background: var(--cd-border-strong);
   height: 4px;
   border-radius: 999px;
 }
@@ -82,8 +173,8 @@ input[type="range"].studio-slider::-webkit-slider-thumb {
   width: 14px;
   height: 14px;
   border-radius: 999px;
-  background: #f4f5f7;
-  border: 2px solid #ff5a36;
+  background: var(--cd-surface);
+  border: 2px solid var(--cd-accent);
   cursor: pointer;
   transition: transform 0.12s ease;
 }

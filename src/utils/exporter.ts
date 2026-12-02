@@ -124,11 +124,12 @@ export function getSupportedVideoMimeType(
 }
 
 function expandHoldFrames(project: AnimationProject) {
-  const list: AnimationProject['frames'] = [];
-  for (const frame of project.frames) {
+  const list: { frame: AnimationProject['frames'][number]; frameIndex: number }[] = [];
+  for (let idx = 0; idx < project.frames.length; idx++) {
+    const frame = project.frames[idx];
     const hold = Math.max(1, frame.hold || 1);
     for (let h = 0; h < hold; h++) {
-      list.push(frame);
+      list.push({ frame, frameIndex: idx });
     }
   }
   return list;
@@ -404,7 +405,10 @@ export async function exportVideo(
       project.height,
       videoBg,
       compCanvas,
-      true
+      true,
+      project.rigs,
+      project.frames,
+      i
     );
     const frameCanvas = document.createElement('canvas');
     frameCanvas.width = outW;
@@ -441,7 +445,7 @@ export async function exportVideo(
   }
 
   // Build expanded playback timeline sequence
-  const baseSequence = expandHoldFrames(project);
+  const baseSequence = expandHoldFrames(project).map((item) => item.frame);
   const repeats = Math.max(1, Math.round(repeatCount));
   const sequence: AnimationProject['frames'] = [];
   for (let r = 0; r < repeats; r++) {
@@ -516,13 +520,16 @@ export async function exportAnimatedGif(
 
   for (let i = 0; i < frames.length; i++) {
     await renderFrameComposite(
-      frames[i],
+      frames[i].frame,
       project.layers,
       project.width,
       project.height,
       transparentBg ? 'transparent' : project.backgroundColor,
       compCanvas,
-      !transparentBg
+      !transparentBg,
+      project.rigs,
+      project.frames,
+      frames[i].frameIndex
     );
 
     sctx.clearRect(0, 0, outW, outH);
@@ -600,7 +607,10 @@ export async function exportSpriteSheet(
       project.height,
       transparentBg ? 'transparent' : project.backgroundColor,
       compCanvas,
-      !transparentBg
+      !transparentBg,
+      project.rigs,
+      project.frames,
+      i
     );
     const col = i % cols;
     const row = Math.floor(i / cols);
@@ -624,7 +634,7 @@ export async function exportSpriteSheet(
 
   const atlas = {
     meta: {
-      app: 'CelDraft',
+      app: 'Animata',
       project: project.name,
       size: { w: sheetCanvas.width, h: sheetCanvas.height },
       frameSize: { w: cellW, h: cellH },
@@ -660,7 +670,10 @@ export async function exportPngSequenceZip(
       project.height,
       transparentBg ? 'transparent' : project.backgroundColor,
       compCanvas,
-      !transparentBg
+      !transparentBg,
+      project.rigs,
+      project.frames,
+      i
     );
     sctx.clearRect(0, 0, outW, outH);
     sctx.drawImage(compCanvas, 0, 0, outW, outH);
@@ -693,7 +706,10 @@ export async function exportCurrentFramePng(
     project.height,
     transparentBg ? 'transparent' : project.backgroundColor,
     compCanvas,
-    !transparentBg
+    !transparentBg,
+    project.rigs,
+    project.frames,
+    frameIndex
   );
   const blob = await new Promise<Blob>((resolve, reject) => {
     compCanvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG encode failed'))), 'image/png');
@@ -706,5 +722,5 @@ export function exportProjectJson(project: AnimationProject): void {
   const json = JSON.stringify(project, null, 2);
   const blob = new Blob([json], { type: 'application/json' });
   const slug = project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'project';
-  downloadBlob(blob, `${slug}.celdraft.json`);
+  downloadBlob(blob, `${slug}.animata.json`);
 }

@@ -8,7 +8,7 @@ function createMainWindow() {
     minWidth: 960,
     minHeight: 620,
     backgroundColor: '#111318',
-    title: 'CelDraft — 2D Animation Studio',
+    title: 'Animata — 2D Animation Studio',
     icon: path.join(__dirname, '../public/pwa-512x512.png'),
     autoHideMenuBar: true,
     webPreferences: {

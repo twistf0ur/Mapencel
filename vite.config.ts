@@ -40,8 +40,8 @@ export default defineConfig(({mode}) => {
         ],
         manifest: {
           id: '/',
-          name: 'CelDraft — 2D Animation Studio',
-          short_name: 'CelDraft',
+          name: 'Animata — 2D Animation Studio',
+          short_name: 'Animata',
           description:
             'Offline-ready frame-by-frame 2D animation studio with onion skinning, layers, lip sync, and GIF or sprite sheet export.',
           theme_color: '#111318',

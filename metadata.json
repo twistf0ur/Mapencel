@@ -1,6 +1,6 @@
 {
-  "name": "CelDraft",
-  "description": "Frame-by-frame browser 2D animation studio with onion skinning, multi-layer drawing, audio lip sync, and GIF or sprite sheet export.",
-  "requestFramePermissions": [],
+  "name": "Animata",
+  "description": "Frame-by-frame browser 2D animation studio with onion skinning, puppet rigging, multi-layer drawing, audio lip sync, and GIF or sprite sheet export.",
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

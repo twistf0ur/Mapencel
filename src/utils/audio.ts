@@ -114,7 +114,26 @@ export function analyzeAudioToVisemes(
   });
 }
 
-function encodeAudioBufferToWavDataUrl(buffer: AudioBuffer): Promise<string> {
+export function pickSupportedRecorderMimeType(): string | undefined {
+  if (typeof MediaRecorder === 'undefined') return undefined;
+  const candidates = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/mp4',
+    'audio/ogg;codecs=opus',
+    'audio/ogg',
+  ];
+  for (const mime of candidates) {
+    try {
+      if (MediaRecorder.isTypeSupported(mime)) return mime;
+    } catch {
+      // Ignore probe error
+    }
+  }
+  return undefined;
+}
+
+export function encodeAudioBufferToWavDataUrl(buffer: AudioBuffer): Promise<string> {
   const numChannels = 1;
   const sampleRate = buffer.sampleRate;
   const samples = buffer.getChannelData(0);
@@ -156,6 +175,31 @@ function encodeAudioBufferToWavDataUrl(buffer: AudioBuffer): Promise<string> {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
   });
+}
+
+export async function processRecordedAudioBlob(
+  blob: Blob,
+  customName?: string
+): Promise<AudioTrackData> {
+  const arrayBuffer = await blob.arrayBuffer();
+  const ctx = getAudioContext();
+  const buffer = await ctx.decodeAudioData(arrayBuffer.slice(0));
+  const dataUrl = await encodeAudioBufferToWavDataUrl(buffer);
+  const peaks = computeWaveformPeaks(buffer, 240);
+
+  const now = new Date();
+  const stamp = `${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}`;
+
+  return {
+    id: `aud_rec_${Date.now()}`,
+    name: customName || `Voice_Take_${stamp}.wav`,
+    duration: buffer.duration,
+    sampleRate: buffer.sampleRate,
+    dataUrl,
+    peaks,
+    muted: false,
+    volume: 0.9,
+  };
 }
 
 /**
